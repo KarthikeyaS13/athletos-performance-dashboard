@@ -1,131 +1,87 @@
-import { createSlice, createAsyncThunk } from '@reduxjs/toolkit';
+import { createAsyncThunk, createSlice } from '@reduxjs/toolkit';
 import { api } from '../../utils/api';
-import { fetchWorkouts } from './workoutsSlice';
 import { fetchPRs } from './prsSlice';
+import { fetchWorkouts } from './workoutsSlice';
+
+const refreshTraining = (dispatch) => {
+  dispatch(fetchWorkouts());
+  dispatch(fetchPRs());
+};
 
 export const fetchStravaStatus = createAsyncThunk('strava/fetchStatus', async (_, { rejectWithValue }) => {
   try {
     return await api.get('/strava/status');
   } catch (err) {
-    return rejectWithValue(err.message || 'Failed to fetch Strava status');
+    return rejectWithValue(err.message);
   }
 });
 
-export const connectStrava = createAsyncThunk('strava/connect', async (code, { dispatch, rejectWithValue }) => {
+export const syncStravaActivities = createAsyncThunk('strava/sync', async (_, { dispatch, rejectWithValue }) => {
   try {
-    const res = await api.post('/strava/connect', { code });
-    dispatch(fetchStravaStatus());
-    dispatch(syncStravaActivities({ isAuto: false }));
-    return res;
+    return await api.post('/strava/sync');
   } catch (err) {
-    return rejectWithValue(err.message || 'Failed to connect Strava');
+    return rejectWithValue(err.message);
+  } finally {
+    // A sync can add, change or remove workouts, even when it ends the connection
+    refreshTraining(dispatch);
+    dispatch(fetchStravaStatus());
+  }
+});
+
+export const connectStrava = createAsyncThunk('strava/connect', async (params, { dispatch, rejectWithValue }) => {
+  try {
+    const result = await api.post('/strava/connect', params);
+    dispatch(syncStravaActivities());
+    return result;
+  } catch (err) {
+    return rejectWithValue(err.message);
   }
 });
 
 export const disconnectStrava = createAsyncThunk('strava/disconnect', async (_, { dispatch, rejectWithValue }) => {
   try {
-    const res = await api.post('/strava/disconnect');
-    dispatch(fetchStravaStatus());
-    return res;
+    const result = await api.post('/strava/disconnect');
+    refreshTraining(dispatch);
+    return result;
   } catch (err) {
-    return rejectWithValue(err.message || 'Failed to disconnect Strava');
-  }
-});
-
-export const syncStravaActivities = createAsyncThunk('strava/sync', async (params, { dispatch, rejectWithValue }) => {
-  const isAuto = params?.isAuto || false;
-  try {
-    const res = await api.post('/strava/sync', { auto: isAuto });
-    if (res.importedCount > 0) {
-      dispatch(fetchWorkouts());
-    }
-    dispatch(fetchPendingPRs());
-    return res;
-  } catch (err) {
-    return rejectWithValue(err.message || 'Failed to sync Strava activities');
-  }
-});
-
-export const fetchPendingPRs = createAsyncThunk('strava/fetchPendingPRs', async (_, { rejectWithValue }) => {
-  try {
-    return await api.get('/strava/prs/pending');
-  } catch (err) {
-    return rejectWithValue(err.message || 'Failed to fetch pending PRs');
-  }
-});
-
-export const acceptPendingPR = createAsyncThunk('strava/acceptPR', async ({ sport, event }, { dispatch, rejectWithValue }) => {
-  try {
-    const res = await api.post('/strava/prs/accept', { sport, event });
-    dispatch(fetchPendingPRs());
-    dispatch(fetchPRs());
-    return res;
-  } catch (err) {
-    return rejectWithValue(err.message || 'Failed to accept PR');
-  }
-});
-
-export const rejectPendingPR = createAsyncThunk('strava/rejectPR', async ({ sport, event }, { dispatch, rejectWithValue }) => {
-  try {
-    const res = await api.post('/strava/prs/reject', { sport, event });
-    dispatch(fetchPendingPRs());
-    return res;
-  } catch (err) {
-    return rejectWithValue(err.message || 'Failed to reject PR');
+    return rejectWithValue(err.message);
   }
 });
 
 const initialState = {
+  loaded: false,
+  available: false, // whether this server has Strava set up
   connected: false,
-  clientId: false,
   athlete: null,
-  loading: false,
   syncing: false,
-  pendingPRs: [],
-  error: null,
-  syncError: null
 };
 
 const stravaSlice = createSlice({
   name: 'strava',
   initialState,
-  reducers: {
-    clearStravaError: (state) => {
-      state.error = null;
-      state.syncError = null;
-    }
-  },
+  reducers: {},
   extraReducers: (builder) => {
     builder
-      .addCase(fetchStravaStatus.pending, (state) => {
-        state.loading = true;
-      })
       .addCase(fetchStravaStatus.fulfilled, (state, action) => {
-        state.loading = false;
-        state.connected = action.payload.connected;
-        state.clientId = action.payload.clientId;
-        state.athlete = action.payload.athlete || null;
+        Object.assign(state, action.payload, { loaded: true });
       })
-      .addCase(fetchStravaStatus.rejected, (state, action) => {
-        state.loading = false;
-        state.error = action.payload;
+      .addCase(fetchStravaStatus.rejected, (state) => {
+        state.loaded = true;
       })
       .addCase(syncStravaActivities.pending, (state) => {
         state.syncing = true;
-        state.syncError = null;
       })
       .addCase(syncStravaActivities.fulfilled, (state) => {
         state.syncing = false;
       })
-      .addCase(syncStravaActivities.rejected, (state, action) => {
+      .addCase(syncStravaActivities.rejected, (state) => {
         state.syncing = false;
-        state.syncError = action.payload;
       })
-      .addCase(fetchPendingPRs.fulfilled, (state, action) => {
-        state.pendingPRs = action.payload;
+      .addCase(disconnectStrava.fulfilled, (state) => {
+        state.connected = false;
+        state.athlete = null;
       });
-  }
+  },
 });
 
-export const { clearStravaError } = stravaSlice.actions;
 export default stravaSlice.reducer;

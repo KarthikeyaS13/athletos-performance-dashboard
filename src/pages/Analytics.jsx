@@ -1,168 +1,122 @@
 import { useMemo } from 'react';
 import { useSelector } from 'react-redux';
+import { Area, AreaChart, Bar, BarChart, CartesianGrid, Legend, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
+import { format, subDays } from 'date-fns';
+import { Insights } from '../components/Insights/Insights';
 import { Card } from '../components/UI/Card';
-import {
-   AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip as ReTooltip, ResponsiveContainer,
-   PieChart, Pie, Cell, BarChart, Bar, Legend
-} from 'recharts';
-import { subDays, format } from 'date-fns';
-import { calculateATL, calculateCTL } from '../utils/calculations';
+import { CHART, SPORT_COLORS, axisProps, gridProps, tooltipProps } from '../components/UI/chartTheme';
+import { DataGate } from '../components/UI/DataGate';
+import { PageHeader } from '../components/UI/PageHeader';
+import { NoWorkouts } from '../components/Workouts/NoWorkouts';
+import { calculateATL, calculateCTL, inLastDays } from '../utils/calculations';
+import { SPORTS } from '../utils/workoutSchema';
 
-const COLORS = {
-   Running: '#3b82f6',
-   Cycling: '#22c55e',
-   Swimming: '#a855f7',
-   'Strength Training': '#f59e0b'
+const DAYS = 30;
+const WEEKS = 12;
+
+const ChartCard = ({ title, text, className = '', children }) => (
+  <Card className={className}>
+    <h2 className="text-lg font-bold text-ink">{title}</h2>
+    <p className="mb-4 mt-1 text-sm text-muted">{text}</p>
+    {children}
+  </Card>
+);
+
+const legendProps = { wrapperStyle: { fontSize: 12 } };
+
+const ActivityMix = ({ workouts }) => {
+  const counts = SPORTS.map((sport) => ({ sport, total: workouts.filter((w) => w.sport === sport).length }));
+  if (!workouts.length) return <p className="py-10 text-center text-sm text-muted">No workouts in the last {DAYS} days.</p>;
+  return (
+    <ul className="space-y-4">
+      {counts.map(({ sport, total }) => (
+        <li key={sport}>
+          <p className="mb-1 flex justify-between text-sm">
+            <span className="font-medium text-ink">{sport}</span>
+            <span className="text-muted">{total}</span>
+          </p>
+          <div className="h-2 overflow-hidden rounded-full bg-track">
+            <div className="h-full rounded-full" style={{ width: `${(total / workouts.length) * 100}%`, backgroundColor: SPORT_COLORS[sport] }} />
+          </div>
+        </li>
+      ))}
+    </ul>
+  );
+};
+
+const Charts = ({ workouts }) => {
+  const { load, distance } = useMemo(() => {
+    const today = new Date();
+    const km = (list, sport) => Math.round(list.filter((w) => w.sport === sport).reduce((sum, w) => sum + Number(w.distance), 0));
+    return {
+      load: Array.from({ length: DAYS + 1 }, (_, i) => {
+        const date = subDays(today, DAYS - i);
+        return { date: format(date, 'MMM d'), Fitness: Math.round(calculateCTL(workouts, date)), Fatigue: Math.round(calculateATL(workouts, date)) };
+      }),
+      distance: Array.from({ length: WEEKS }, (_, i) => {
+        const end = subDays(today, (WEEKS - 1 - i) * 7);
+        const week = inLastDays(workouts, end, 7);
+        return { week: format(end, 'MMM d'), Running: km(week, 'Running'), Cycling: km(week, 'Cycling') };
+      }),
+    };
+  }, [workouts]);
+
+  return (
+    <div className="grid gap-4 lg:grid-cols-2">
+      <ChartCard className="lg:col-span-2" title="Fitness and fatigue" text="Fitness is your average daily load over 28 days, fatigue over 7. Fatigue above fitness means a harder week than usual.">
+        <div className="h-64">
+          <ResponsiveContainer>
+            <AreaChart data={load} margin={{ left: -20 }}>
+              <CartesianGrid {...gridProps} vertical={false} />
+              <XAxis dataKey="date" {...axisProps} minTickGap={30} />
+              <YAxis {...axisProps} />
+              <Tooltip {...tooltipProps} />
+              <Legend {...legendProps} />
+              <Area type="monotone" dataKey="Fitness" stroke={CHART.accent} strokeWidth={2} fill={CHART.accent} fillOpacity={0.2} />
+              <Area type="monotone" dataKey="Fatigue" stroke={CHART.danger} strokeWidth={2} fill="none" strokeDasharray="5 5" />
+            </AreaChart>
+          </ResponsiveContainer>
+        </div>
+      </ChartCard>
+
+      <ChartCard title="Activity mix" text={`Number of workouts in the last ${DAYS} days.`}>
+        <ActivityMix workouts={inLastDays(workouts, new Date(), DAYS)} />
+      </ChartCard>
+
+      <ChartCard title="Weekly distance" text="Kilometres in the 7 days up to each date.">
+        <div className="h-56">
+          <ResponsiveContainer>
+            <BarChart data={distance} margin={{ left: -20 }}>
+              <CartesianGrid {...gridProps} vertical={false} />
+              <XAxis dataKey="week" {...axisProps} minTickGap={16} />
+              <YAxis {...axisProps} />
+              <Tooltip {...tooltipProps} />
+              <Legend {...legendProps} />
+              <Bar dataKey="Running" fill={SPORT_COLORS.Running} />
+              <Bar dataKey="Cycling" fill={SPORT_COLORS.Cycling} />
+            </BarChart>
+          </ResponsiveContainer>
+        </div>
+      </ChartCard>
+    </div>
+  );
 };
 
 const Analytics = () => {
-   const workouts = useSelector(state => state.workouts.data);
-
-   const loadData = useMemo(() => {
-      const data = [];
-      for (let i = 30; i >= 0; i--) {
-         const d = subDays(new Date(), i);
-         data.push({
-            date: format(d, 'MMM dd'),
-            ATL: Math.round(calculateATL(workouts, d)),
-            CTL: Math.round(calculateCTL(workouts, d))
-         });
-      }
-      return data;
-   }, [workouts]);
-
-   const distData = useMemo(() => {
-      let counts = { Running: 0, Cycling: 0, Swimming: 0, 'Strength Training': 0 };
-      const thirtyDaysAgo = subDays(new Date(), 30).toISOString();
-      workouts.filter(w => w.date >= thirtyDaysAgo).forEach(w => {
-         if (counts[w.sport] !== undefined) counts[w.sport]++;
-      });
-      return Object.keys(counts)
-         .map(key => ({ name: key, value: counts[key] }))
-         .filter(d => d.value > 0);
-   }, [workouts]);
-
-   const volData = useMemo(() => {
-      const data = [];
-      for (let i = 12; i >= 0; i--) {
-         const start = subDays(new Date(), i * 7 + 7).toISOString();
-         const end = subDays(new Date(), i * 7).toISOString();
-
-         let runKm = 0, cycKm = 0;
-
-         workouts.filter(w => w.date >= start && w.date < end).forEach(w => {
-            if (w.sport === 'Running') runKm += Number(w.distance);
-            if (w.sport === 'Cycling') cycKm += (Number(w.distance) / 3);
-         });
-
-         data.push({
-            week: `W-${i}`,
-            Running: Math.round(runKm),
-            CyclingNormalized: Math.round(cycKm)
-         });
-      }
-      return data;
-   }, [workouts]);
-
-    return (
-      <div className="space-y-4">
-
-         {/* Header */}
-         <div className="mb-4">
-            <h1 className="text-2xl font-bold text-gray-900 dark:text-white tracking-tight">
-               Analytics
-            </h1>
-            <p className="text-gray-700 dark:text-gray-400 mt-0.5 text-sm">
-               Deep dive into your performance metrics.
-            </p>
-         </div>
-
-         <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-
-            {/* ATL vs CTL */}
-            <Card className="col-span-2 bg-white dark:bg-[#111827] border border-gray-200 dark:border-[#243244] p-4">
-               <h3 className="text-base font-bold text-gray-900 dark:text-white mb-3">
-                  Fitness & Fatigue (CTL vs ATL)
-               </h3>
-
-               <div className="h-60">
-                  <ResponsiveContainer>
-                     <AreaChart data={loadData}>
-                        <CartesianGrid strokeDasharray="3 3" stroke="#e5e7eb" />
-                        <XAxis dataKey="date" stroke="#6b7280" tick={{ fontSize: 10 }} />
-                        <YAxis stroke="#6b7280" tick={{ fontSize: 10 }} />
-                        <ReTooltip
-                           contentStyle={{
-                              backgroundColor: '#fff',
-                              border: '1px solid #e5e7eb',
-                              color: '#000'
-                           }}
-                        />
-                        <Legend wrapperStyle={{ fontSize: 11 }} />
-                        <Area type="monotone" dataKey="CTL" stroke="#3b82f6" fill="#3b82f6" fillOpacity={0.2} />
-                        <Area type="monotone" dataKey="ATL" stroke="#ef4444" strokeDasharray="5 5" />
-                     </AreaChart>
-                  </ResponsiveContainer>
-               </div>
-            </Card>
-
-            {/* Pie */}
-            <Card className="bg-white dark:bg-[#111827] border border-gray-200 dark:border-[#243244] p-4">
-               <h3 className="text-base font-bold text-gray-900 dark:text-white mb-2">
-                  Activity Mix
-               </h3>
-
-               <div className="h-52">
-                  <ResponsiveContainer>
-                     <PieChart>
-                        <Pie data={distData} dataKey="value" innerRadius={50} outerRadius={75}>
-                           {distData.map((entry, i) => (
-                              <Cell key={i} fill={COLORS[entry.name]} />
-                           ))}
-                        </Pie>
-                        <ReTooltip
-                           contentStyle={{
-                              backgroundColor: '#fff',
-                              border: '1px solid #e5e7eb',
-                              color: '#000'
-                           }}
-                        />
-                        <Legend wrapperStyle={{ fontSize: 11 }} />
-                      </PieChart>
-                   </ResponsiveContainer>
-                </div>
-             </Card>
-
-             {/* Bar */}
-             <Card className="bg-white dark:bg-[#111827] border border-gray-200 dark:border-[#243244] p-4">
-                <h3 className="text-base font-bold text-gray-900 dark:text-white mb-2">
-                   Weekly Volume
-                </h3>
-
-                <div className="h-52">
-                   <ResponsiveContainer>
-                      <BarChart data={volData}>
-                         <CartesianGrid strokeDasharray="3 3" stroke="#e5e7eb" />
-                         <XAxis dataKey="week" stroke="#6b7280" tick={{ fontSize: 10 }} />
-                         <YAxis stroke="#6b7280" tick={{ fontSize: 10 }} />
-                         <ReTooltip
-                            contentStyle={{
-                               backgroundColor: '#fff',
-                               border: '1px solid #e5e7eb',
-                               color: '#000'
-                            }}
-                         />
-                         <Legend wrapperStyle={{ fontSize: 11 }} />
-                         <Bar dataKey="Running" fill="#3b82f6" />
-                         <Bar dataKey="CyclingNormalized" fill="#22c55e" />
-                      </BarChart>
-                   </ResponsiveContainer>
-                </div>
-             </Card>
-
-          </div>
-       </div>
-   );
+  const workouts = useSelector((state) => state.workouts.data);
+  return (
+    <div className="space-y-6">
+      <PageHeader title="Analytics">How your training is changing, from the workouts you logged.</PageHeader>
+      <DataGate needs={['workouts']} label="your workouts">
+        {workouts.length ? (
+          <>
+            <Insights workouts={workouts} today={new Date()} />
+            <Charts workouts={workouts} />
+          </>
+        ) : <NoWorkouts title="Nothing to analyse yet">Log a few workouts to see your load, activity mix and weekly distance.</NoWorkouts>}
+      </DataGate>
+    </div>
+  );
 };
 
 export default Analytics;

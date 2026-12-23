@@ -1,111 +1,53 @@
-import { useEffect, useState } from 'react';
-import { useSearchParams, useNavigate } from 'react-router-dom';
+import { useEffect, useRef, useState } from 'react';
 import { useDispatch } from 'react-redux';
-import { connectStrava } from '../store/slices/stravaSlice';
+import { Link, useSearchParams } from 'react-router-dom';
+import { CheckCircle2, XCircle } from 'lucide-react';
 import { Card } from '../components/UI/Card';
-import { Button } from '../components/UI/Button';
-import { Loader2, CheckCircle2, XCircle } from 'lucide-react';
+import { LoadingState } from '../components/UI/States';
+import { connectStrava } from '../store/slices/stravaSlice';
+
+const getProblem = (params) => {
+  if (params.get('error') === 'access_denied') return 'AthleteOS did not get permission, so nothing was connected.';
+  if (params.get('error') || !params.get('code')) return 'Strava did not finish the connection. Please try again.';
+  return '';
+};
 
 const StravaCallback = () => {
-  const [searchParams] = useSearchParams();
-  const navigate = useNavigate();
+  const [params] = useSearchParams();
   const dispatch = useDispatch();
-  const [status, setStatus] = useState('connecting'); // 'connecting' | 'success' | 'error'
-  const [errorMsg, setErrorMsg] = useState('');
+  const [problem, setProblem] = useState(() => getProblem(params));
+  const [connected, setConnected] = useState(false);
+  const started = useRef(false); // the code works once, so never send it twice
 
   useEffect(() => {
-    const code = searchParams.get('code');
-    const error = searchParams.get('error');
-
-    if (error) {
-      setStatus('error');
-      setErrorMsg(error === 'access_denied' ? 'Access denied by user.' : 'An error occurred during Strava authorization.');
-      return;
-    }
-
-    if (!code) {
-      setStatus('error');
-      setErrorMsg('No authorization code found in the callback URL.');
-      return;
-    }
-
-    const doConnect = async () => {
-      try {
-        await dispatch(connectStrava(code)).unwrap();
-        setStatus('success');
-        
-        // Auto redirect after 3 seconds
-        const timer = setTimeout(() => {
-          navigate('/settings');
-        }, 3000);
-        return () => clearTimeout(timer);
-      } catch (err) {
-        setStatus('error');
-        setErrorMsg(err.message || 'Failed to exchange Strava token.');
-      }
-    };
-
-    doConnect();
-  }, [searchParams, navigate, dispatch]);
+    if (problem || started.current) return;
+    started.current = true;
+    dispatch(connectStrava({ code: params.get('code'), state: params.get('state'), scope: params.get('scope') }))
+      .unwrap()
+      .then(() => setConnected(true))
+      .catch((message) => setProblem(message));
+  }, [problem, params, dispatch]);
 
   return (
-    <div className="min-h-[70vh] flex items-center justify-center p-4">
-      <Card className="max-w-md w-full p-8 text-center bg-white dark:bg-[#111827] border border-gray-200 dark:border-[#243244] rounded-2xl shadow-xl animate-in fade-in zoom-in-95 duration-300">
-        {status === 'connecting' && (
-          <div className="space-y-6">
-            <div className="relative flex items-center justify-center">
-              <div className="absolute w-20 h-20 rounded-full border-4 border-orange-500/10 dark:border-orange-500/5 animate-pulse" />
-              <Loader2 className="w-12 h-12 text-orange-500 animate-spin" />
-            </div>
-            <div className="space-y-2">
-              <h2 className="text-2xl font-bold text-gray-900 dark:text-white">Connecting Strava</h2>
-              <p className="text-gray-500 dark:text-gray-400 text-sm">
-                Exchanging secure authorization credentials with Strava...
-              </p>
-            </div>
+    <div className="max-w-md mx-auto py-16">
+      <Card className="text-center">
+        {!problem && !connected && <LoadingState>Connecting Strava…</LoadingState>}
+        {connected && (
+          <div role="status" className="space-y-3">
+            <CheckCircle2 size={48} className="mx-auto text-success" aria-hidden="true" />
+            <h1 className="text-xl font-bold text-ink">Strava is connected</h1>
+            <p className="text-sm text-muted">Your recent workouts are being imported.</p>
           </div>
         )}
-
-        {status === 'success' && (
-          <div className="space-y-6">
-            <div className="flex justify-center">
-              <CheckCircle2 className="w-16 h-16 text-success animate-bounce" />
-            </div>
-            <div className="space-y-2">
-              <h2 className="text-2xl font-bold text-gray-900 dark:text-white">Connection Successful!</h2>
-              <p className="text-gray-500 dark:text-gray-400 text-sm">
-                Your Strava account is now linked. We have synced your recent workouts.
-              </p>
-              <p className="text-xs text-accent mt-4">Redirecting you back to settings...</p>
-            </div>
-            <div className="pt-2">
-              <Button size="sm" onClick={() => navigate('/settings')} className="bg-success text-white hover:bg-success/90 shadow-md px-6">
-                Go to Settings
-              </Button>
-            </div>
+        {problem && (
+          <div role="alert" className="space-y-3">
+            <XCircle size={48} className="mx-auto text-danger" aria-hidden="true" />
+            <h1 className="text-xl font-bold text-ink">Strava is not connected</h1>
+            <p className="text-sm text-muted">{problem}</p>
           </div>
         )}
-
-        {status === 'error' && (
-          <div className="space-y-6">
-            <div className="flex justify-center">
-              <XCircle className="w-16 h-16 text-danger" />
-            </div>
-            <div className="space-y-2">
-              <h2 className="text-2xl font-bold text-gray-900 dark:text-white">Connection Failed</h2>
-              <p className="text-danger font-medium text-sm">
-                {errorMsg}
-              </p>
-              <p className="text-gray-500 dark:text-gray-400 text-xs mt-2">
-                Please try connecting again from settings.
-              </p>
-            </div>
-            <div className="pt-2">
-              <Button size="sm" onClick={() => navigate('/settings')} className="bg-accent text-white hover:bg-accent/90 shadow-md px-6">
-                Return to Settings
-              </Button>
-            </div>
-          </div>
+        {(problem || connected) && (
+          <Link to="/settings" className="inline-block mt-6 text-sm font-semibold text-accent hover:underline">Back to Settings</Link>
         )}
       </Card>
     </div>

@@ -1,141 +1,75 @@
-import { NavLink, useNavigate } from 'react-router-dom';
-import { useSelector, useDispatch } from 'react-redux';
-import { toggleSidebar } from '../../store/slices/uiSlice';
+import { useDispatch, useSelector } from 'react-redux';
+import { NavLink } from 'react-router-dom';
+import { ChevronLeft, LogOut, Menu, Zap } from 'lucide-react';
 import { logout } from '../../store/slices/authSlice';
-import {
-  Zap, LayoutDashboard, PlusCircle, History,
-  Utensils, Calendar, Trophy, BarChart2,
-  FileText, Settings, Menu, ChevronLeft, LogOut,
-  Award
-} from 'lucide-react';
+import { toggleSidebar } from '../../store/slices/uiSlice';
+import { ADMIN_ITEM, NAV_ITEMS } from './navItems';
+
+const itemClass = 'flex w-full min-h-11 items-center gap-3 rounded-xl px-3 font-medium transition-colors';
 
 const Sidebar = () => {
-  const { sidebarOpen } = useSelector(state => state.ui);
-  const { user } = useSelector(state => state.auth);
+  const open = useSelector((state) => state.ui.sidebarOpen);
+  const { user, error } = useSelector((state) => state.auth);
+  const name = useSelector((state) => state.settings.profile?.name) || 'Athlete';
   const dispatch = useDispatch();
-  const navigate = useNavigate();
-
-  const navItems = [
-    { name: 'Dashboard', path: '/', icon: <LayoutDashboard size={20} /> },
-    { name: 'Leaderboard', path: '/leaderboard', icon: <Trophy size={20} /> },
-    { name: 'Log Workout', path: '/log', icon: <PlusCircle size={20} /> },
-    { name: 'Training History', path: '/history', icon: <History size={20} /> },
-    { name: 'Nutrition Tracker', path: '/nutrition', icon: <Utensils size={20} /> },
-    { name: 'Race Planner', path: '/races', icon: <Calendar size={20} /> },
-    { name: 'Personal Records', path: '/prs', icon: <Award size={20} /> },
-    { name: 'Analytics', path: '/analytics', icon: <BarChart2 size={20} /> },
-    { name: 'Weekly Report', path: '/report', icon: <FileText size={20} /> },
-  ];
-
-  // Settings is always last
-  navItems.push({ name: 'Settings', path: '/settings', icon: <Settings size={20} /> });
-
-  const settings = useSelector(state => state.settings);
-  const fullname = settings?.profile?.name || 'Athlete';
-  const initials = fullname.split(' ').map(n => n[0]).join('').toUpperCase().slice(0, 2);
+  const items = user?.role === 'Admin' ? [...NAV_ITEMS, ADMIN_ITEM] : NAV_ITEMS;
+  const initials = name.split(' ').map((part) => part[0]).join('').toUpperCase().slice(0, 2);
+  // Hidden from sight when collapsed, but still read out by screen readers.
+  const labelClass = open ? 'truncate' : 'sr-only';
 
   return (
-    <aside className={`
-      fixed top-0 left-0 h-screen 
-      bg-white dark:bg-[#0f172a] 
-      border-r border-gray-100 dark:border-gray-800 
-      transition-all duration-500 ease-[cubic-bezier(0.4,0,0.2,1)] 
-      z-50 flex flex-col 
-      ${sidebarOpen ? 'w-64' : 'w-20'}
-    `}>
-      {/* Logo Area */}
-      <div className="flex items-center justify-between p-5 h-20">
-        <div className={`flex items-center gap-3 overflow-hidden transition-all duration-500 ${sidebarOpen ? 'opacity-100' : 'opacity-0 scale-50'}`}>
-          <div className="p-2 bg-accent rounded-xl shadow-lg shadow-accent/20">
-            <Zap className="text-white" size={24} />
-          </div>
-          <span className="text-xl font-black text-gray-900 dark:text-white font-display tracking-tighter italic">AthleteOS</span>
-        </div>
+    <aside className={`sticky top-0 hidden h-screen flex-shrink-0 flex-col border-r border-line bg-surface md:flex ${open ? 'w-60' : 'w-[4.75rem]'}`}>
+      <div className="flex h-16 items-center justify-between px-4">
+        {open && (
+          <span className="flex items-center gap-2 font-display text-xl font-black italic tracking-tighter text-ink">
+            <span className="rounded-xl bg-accent p-2 text-white"><Zap size={18} aria-hidden="true" /></span> AthleteOS
+          </span>
+        )}
         <button
+          type="button"
+          aria-label={open ? 'Collapse menu' : 'Expand menu'}
+          aria-expanded={open}
           onClick={() => dispatch(toggleSidebar())}
-          className="p-2 rounded-xl hover:bg-gray-100 dark:hover:bg-gray-800 text-gray-400 hover:text-accent transition-all duration-300"
+          className="flex h-11 w-11 items-center justify-center rounded-xl text-muted hover:bg-raised hover:text-ink"
         >
-          {sidebarOpen ? <ChevronLeft size={20} /> : <Menu size={20} />}
+          {open ? <ChevronLeft size={20} aria-hidden="true" /> : <Menu size={20} aria-hidden="true" />}
         </button>
       </div>
 
-      {/* Nav Items */}
-      <div className="flex-1 overflow-y-auto py-4 px-3 space-y-1.5 scrollbar-hide">
-        {navItems.map(item => (
+      <nav aria-label="Main" className="flex-1 space-y-1 overflow-y-auto px-3 py-3">
+        {items.map(({ name: label, path, icon: Icon }) => (
           <NavLink
-            key={item.name}
-            to={item.path}
-            className={({ isActive }) => `
-              flex items-center p-3 rounded-2xl transition-all duration-300 group relative
-              ${isActive
-                ? 'bg-accent/5 text-accent font-bold'
-                : 'text-gray-500 dark:text-gray-400 hover:bg-gray-50 dark:hover:bg-gray-800/50 hover:text-gray-900 dark:hover:text-white'
-              }
-            `}
-            title={!sidebarOpen ? item.name : undefined}
+            key={path}
+            to={path}
+            end={path === '/'}
+            title={open ? undefined : label}
+            className={({ isActive }) => `${itemClass} ${isActive ? 'bg-accent/10 text-accent' : 'text-muted hover:bg-raised hover:text-ink'}`}
           >
-            {/* Active Indicator Bar */}
-            <div className={`
-              absolute left-0 top-1/2 -translate-y-1/2 w-1.5 h-6 bg-accent rounded-r-full transition-all duration-300
-              ${sidebarOpen ? 'opacity-0 -left-1' : 'opacity-0'}
-              group-[.active]:opacity-100
-            `} />
-            
-            <div className="flex flex-shrink-0 items-center justify-center transition-transform duration-300 group-hover:scale-110">
-              {item.icon}
-            </div>
-            
-            <span className={`
-              ml-3 truncate transition-all duration-500 font-medium
-              ${sidebarOpen ? 'opacity-100 translate-x-0' : 'opacity-0 -translate-x-4 pointer-events-none'}
-            `}>
-              {item.name}
-            </span>
+            <Icon size={20} className="flex-shrink-0" aria-hidden="true" /> <span className={labelClass}>{label}</span>
           </NavLink>
         ))}
-
-        {/* Logout Button */}
         <button
+          type="button"
+          title={open ? undefined : 'Log out'}
           onClick={() => dispatch(logout())}
-          className="w-full flex items-center p-3 rounded-2xl transition-all duration-300 text-danger hover:bg-danger/5 group relative"
-          title={!sidebarOpen ? 'Logout' : undefined}
+          className={`${itemClass} text-danger hover:bg-raised`}
         >
-          <div className="flex flex-shrink-0 items-center justify-center transition-transform duration-300 group-hover:scale-110">
-            <LogOut size={20} className="text-danger" />
-          </div>
-          <span className={`
-            ml-3 truncate transition-all duration-500 font-medium text-danger
-            ${sidebarOpen ? 'opacity-100 translate-x-0' : 'opacity-0 -translate-x-4 pointer-events-none'}
-          `}>
-            Logout
-          </span>
+          <LogOut size={20} className="flex-shrink-0" aria-hidden="true" /> <span className={labelClass}>Log out</span>
         </button>
-      </div>
+        {error && !user?.isDemo && <p role="alert" className="px-3 text-xs text-danger">{error}</p>}
+      </nav>
 
-      {/* Profile Area */}
-      <div className="p-4 border-t border-gray-100 dark:border-gray-800">
-        <div 
-          onClick={() => navigate('/settings')}
-          className={`
-            flex items-center p-2 rounded-2xl cursor-pointer hover:bg-gray-50 dark:hover:bg-gray-800 transition-all duration-300 group
-            ${sidebarOpen ? 'gap-3' : 'justify-center'}
-          `}
-        >
-          <div className="w-10 h-10 rounded-xl bg-gradient-to-tr from-accent to-blue-600 flex items-center justify-center flex-shrink-0 shadow-lg shadow-accent/20 transition-transform group-hover:rotate-6">
-            <span className="text-white font-black text-sm">{initials}</span>
-          </div>
-
-          {sidebarOpen && (
-            <div className="overflow-hidden">
-              <p className="text-sm font-bold text-gray-900 dark:text-white truncate">{fullname}</p>
-              <div className="flex items-center gap-1.5 mt-0.5">
-                <div className="w-1.5 h-1.5 rounded-full bg-success animate-pulse" />
-                <span className="text-[10px] font-bold text-gray-500 uppercase tracking-widest">Optimal Load</span>
-              </div>
-            </div>
-          )}
-        </div>
-      </div>
+      <NavLink to="/settings" className="flex items-center gap-3 border-t border-line p-4 hover:bg-raised">
+        <span className="flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-xl bg-accent text-sm font-black text-white" aria-hidden="true">{initials}</span>
+        {!open && <span className="sr-only">Settings for {name}</span>}
+        {open && (
+          <span className="min-w-0">
+            <span className="sr-only">Settings for </span>
+            <span className="block truncate text-sm font-bold text-ink">{name}</span>
+            <span className="block truncate text-xs text-muted">{user?.isDemo ? 'Sample data' : user?.email}</span>
+          </span>
+        )}
+      </NavLink>
     </aside>
   );
 };

@@ -1,5 +1,6 @@
-@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Outfit:wght@400;500;600;700;800&display=swap');
-@import "react-datepicker/dist/react-datepicker.css";
+@import "@fontsource-variable/inter";
+@import "@fontsource-variable/outfit";
+@import "./theme.css";
 
 @tailwind base;
 @tailwind components;
@@ -7,12 +8,8 @@
 
 
 @layer base {
-  :root {
-    --accent: 59, 130, 246; /* #3b82f6 */
-  }
-
   body {
-    @apply bg-background text-gray-900 font-sans antialiased dark:bg-background-dark dark:text-gray-100 transition-colors duration-300;
+    @apply bg-background text-ink font-sans antialiased transition-colors duration-300;
     font-feature-settings: "cv02", "cv03", "cv04", "cv11";
   }
 
@@ -23,11 +20,11 @@
 
 @layer utilities {
   .font-display {
-    font-family: 'Outfit', sans-serif;
+    font-family: 'Outfit Variable', 'Outfit', sans-serif;
   }
 
   .glass {
-    @apply bg-white/70 dark:bg-gray-900/70 backdrop-blur-md border border-white/20 dark:border-gray-800/20;
+    @apply bg-surface/80 backdrop-blur-md border border-line;
   }
 
   .animate-in {
@@ -75,54 +72,26 @@
 }
 
 ::-webkit-scrollbar-thumb {
-  @apply bg-gray-300 dark:bg-gray-800 rounded-full border-4 border-solid border-transparent bg-clip-padding hover:bg-gray-400 dark:hover:bg-gray-700 transition-colors;
+  @apply bg-track rounded-full border-4 border-solid border-transparent bg-clip-padding hover:bg-muted transition-colors;
 }
 
-/* Smooth Scrolling */
-html {
-  scroll-behavior: smooth;
+/* A clear outline for keyboard users, whatever an element's own style */
+:where(a, button, input, select, textarea, summary, [tabindex="0"]):focus-visible {
+  outline: 2px solid rgb(var(--accent));
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  ::before,
+  ::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
 }
 
 /* Selection color */
 ::selection {
   @apply bg-accent/30 text-accent;
-}
-
-/* Datepicker Dark Mode Overrides */
-.dark .react-datepicker {
-  @apply bg-surface-dark border-gray-800 text-white font-sans rounded-2xl overflow-hidden shadow-2xl;
-}
-
-.dark .react-datepicker__header {
-  @apply bg-gray-800 border-gray-700;
-}
-
-.dark .react-datepicker__current-month,
-.dark .react-datepicker__day-name,
-.dark .react-datepicker__day {
-  @apply text-white hover:bg-gray-700 rounded-lg transition-colors;
-}
-
-.dark .react-datepicker__day--selected {
-  @apply bg-accent text-white hover:bg-accent/80;
-}
-
-.dark .react-datepicker__day--keyboard-selected {
-  @apply bg-accent/20 text-accent;
-}
-
-.dark .react-datepicker__day--disabled {
-  @apply text-gray-600;
-}
-
-.dark .react-datepicker__navigation-icon::before {
-  @apply border-white;
-}
-
-.react-datepicker-wrapper {
-  @apply w-full;
-}
-
-.react-datepicker-popper {
-  z-index: 9999 !important;
 }

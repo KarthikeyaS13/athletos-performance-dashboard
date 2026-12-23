@@ -1,129 +1,92 @@
-import { createSlice, createAsyncThunk } from '@reduxjs/toolkit';
+import { createAsyncThunk, createSlice } from '@reduxjs/toolkit';
 import { api } from '../../utils/api';
 
-// Thunks
-export const signup = createAsyncThunk('auth/signup', async ({ email, password }, { rejectWithValue }) => {
-  try {
-    const data = await api.post('/auth/signup', { email, password });
-    localStorage.setItem('athletos_token', data.token);
-    return data;
-  } catch (err) {
-    return rejectWithValue(err.message);
-  }
-});
+const authThunk = (type, request) =>
+  createAsyncThunk(type, async (arg, { rejectWithValue }) => {
+    try {
+      return await request(arg);
+    } catch (err) {
+      return rejectWithValue(err.message);
+    }
+  });
 
-export const login = createAsyncThunk('auth/login', async ({ email, password }, { rejectWithValue }) => {
-  try {
-    const data = await api.post('/auth/login', { email, password });
-    localStorage.setItem('athletos_token', data.token);
-    return data;
-  } catch (err) {
-    return rejectWithValue(err.message);
-  }
-});
-
+export const signup = authThunk('auth/signup', (credentials) => api.post('/auth/signup', credentials));
+export const login = authThunk('auth/login', (credentials) => api.post('/auth/login', credentials));
+export const enterDemo = authThunk('auth/enterDemo', () => api.post('/auth/demo'));
 export const loadUser = createAsyncThunk('auth/loadUser', async (_, { rejectWithValue }) => {
   try {
-    const token = localStorage.getItem('athletos_token');
-    if (!token) return rejectWithValue('No token found');
-    const data = await api.get('/auth/me');
-    return { token, user: data.user };
+    return await api.get('/auth/me');
   } catch (err) {
-    return rejectWithValue(err.message);
+    return rejectWithValue({ unreachable: Boolean(err.unreachable) });
   }
 });
-
-export const resetPassword = createAsyncThunk('auth/resetPassword', async ({ email, newPassword }, { rejectWithValue }) => {
-  try {
-    await api.post('/auth/reset-password', { email, newPassword });
-    return email;
-  } catch (err) {
-    return rejectWithValue(err.message);
-  }
-});
+export const logout = authThunk('auth/logout', () => api.post('/auth/logout'));
+export const requestPasswordReset = authThunk('auth/requestPasswordReset', (email) =>
+  api.post('/auth/forgot-password', { email })
+);
 
 const initialState = {
   user: null,
-  token: localStorage.getItem('athletos_token') || null,
   loading: false,
-  initialized: false,
-  error: null
+  initialized: false, // true once we know whether someone is signed in
+  unreachable: false, // true when the server could not say whether someone is signed in
+  error: null,
 };
 
 const authSlice = createSlice({
   name: 'auth',
   initialState,
   reducers: {
-    logout(state) {
+    // The store clears everything else when this or logout runs; see store/index.js
+    sessionEnded: (state) => {
       state.user = null;
-      state.token = null;
-      state.error = null;
-      localStorage.removeItem('athletos_token');
+      state.initialized = true;
     },
-    clearError(state) {
+    clearError: (state) => {
       state.error = null;
-    }
+    },
   },
   extraReducers: (builder) => {
     builder
-      // Signup
-      .addCase(signup.pending, (state) => {
-        state.loading = true;
-        state.error = null;
-      })
-      .addCase(signup.fulfilled, (state, action) => {
-        state.loading = false;
-        state.token = action.payload.token;
-        state.user = action.payload.user;
-      })
-      .addCase(signup.rejected, (state, action) => {
-        state.loading = false;
-        state.error = action.payload;
-      })
-      // Login
-      .addCase(login.pending, (state) => {
-        state.loading = true;
-        state.error = null;
-      })
-      .addCase(login.fulfilled, (state, action) => {
-        state.loading = false;
-        state.token = action.payload.token;
-        state.user = action.payload.user;
-      })
-      .addCase(login.rejected, (state, action) => {
-        state.loading = false;
-        state.error = action.payload;
-      })
-      // Load User
-      .addCase(loadUser.pending, (state) => {
-        state.loading = true;
-      })
       .addCase(loadUser.fulfilled, (state, action) => {
-        state.loading = false;
-        state.initialized = true;
-        state.token = action.payload.token;
+        state.unreachable = false;
         state.user = action.payload.user;
-      })
-      .addCase(loadUser.rejected, (state) => {
-        state.loading = false;
         state.initialized = true;
-        state.token = null;
+      })
+      .addCase(loadUser.rejected, (state, action) => {
+        state.unreachable = action.payload.unreachable;
         state.user = null;
+        state.initialized = true;
       })
-      // Reset Password
-      .addCase(resetPassword.pending, (state) => {
-        state.loading = true;
-        state.error = null;
+      .addCase(enterDemo.fulfilled, (state, action) => {
+        state.user = action.payload.user;
+        state.initialized = true;
       })
-      .addCase(resetPassword.fulfilled, (state) => {
-        state.loading = false;
+      .addCase(logout.fulfilled, (state) => {
+        state.user = null;
+        state.initialized = true;
       })
-      .addCase(resetPassword.rejected, (state, action) => {
-        state.loading = false;
-        state.error = action.payload;
+      .addCase(logout.rejected, (state) => {
+        state.error = 'Could not log out. Please try again.';
       });
-  }
+
+    for (const thunk of [signup, login, requestPasswordReset]) {
+      builder
+        .addCase(thunk.pending, (state) => {
+          state.loading = true;
+          state.error = null;
+        })
+        .addCase(thunk.fulfilled, (state, action) => {
+          state.loading = false;
+          if (action.payload?.user) state.user = action.payload.user;
+        })
+        .addCase(thunk.rejected, (state, action) => {
+          state.loading = false;
+          state.error = action.payload;
+        });
+    }
+  },
 });
 
-export const { logout, clearError } = authSlice.actions;
+export const { sessionEnded, clearError } = authSlice.actions;
 export default authSlice.reducer;

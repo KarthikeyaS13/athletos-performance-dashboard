@@ -42,6 +42,7 @@ export const deleteWorkout = createAsyncThunk('workouts/deleteWorkout', async (i
 
 const initialState = {
   data: [], // array of workout objects
+  loaded: false, // true after the first successful fetch
   loading: false,
   error: null
 };
@@ -59,9 +60,11 @@ const workoutsSlice = createSlice({
     builder
       .addCase(fetchWorkouts.pending, (state) => {
         state.loading = true;
+        state.error = null;
       })
       .addCase(fetchWorkouts.fulfilled, (state, action) => {
         state.loading = false;
+        state.loaded = true;
         state.data = action.payload;
       })
       .addCase(fetchWorkouts.rejected, (state, action) => {

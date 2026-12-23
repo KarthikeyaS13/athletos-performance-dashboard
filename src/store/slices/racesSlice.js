@@ -36,6 +36,7 @@ export const deleteRace = createAsyncThunk('races/deleteRace', async (id, { reje
 
 const initialState = {
   data: [],
+  loaded: false, // true after the first successful fetch
   loading: false,
   error: null
 };
@@ -53,9 +54,11 @@ const racesSlice = createSlice({
     builder
       .addCase(fetchRaces.pending, (state) => {
         state.loading = true;
+        state.error = null;
       })
       .addCase(fetchRaces.fulfilled, (state, action) => {
         state.loading = false;
+        state.loaded = true;
         state.data = action.payload;
       })
       .addCase(fetchRaces.rejected, (state, action) => {

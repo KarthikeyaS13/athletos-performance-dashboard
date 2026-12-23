@@ -6,7 +6,7 @@ import pool from './db.js';
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
-async function runMigrations() {
+async function runMigrations({ log = console.log } = {}) {
   const client = await pool.connect();
   try {
     // Create migrations tracker table if not exists
@@ -19,21 +19,21 @@ async function runMigrations() {
 
     const migrationsDir = path.join(__dirname, 'migrations');
     if (!fs.existsSync(migrationsDir)) {
-      console.log('Migrations directory does not exist.');
+      log('Migrations directory does not exist.');
       return;
     }
 
     const files = fs.readdirSync(migrationsDir).filter(f => f.endsWith('.sql')).sort();
-    console.log(`Found ${files.length} migration files.`);
+    log(`Found ${files.length} migration files.`);
 
     for (const file of files) {
       const checkRes = await client.query('SELECT 1 FROM schema_migrations WHERE name = $1', [file]);
       if (checkRes.rowCount > 0) {
-        console.log(`Migration ${file} already run. Skipping.`);
+        log(`Migration ${file} already run. Skipping.`);
         continue;
       }
 
-      console.log(`Running migration ${file}...`);
+      log(`Running migration ${file}...`);
       const sql = fs.readFileSync(path.join(migrationsDir, file), 'utf8');
 
       await client.query('BEGIN');
@@ -41,14 +41,14 @@ async function runMigrations() {
         await client.query(sql);
         await client.query('INSERT INTO schema_migrations (name) VALUES ($1)', [file]);
         await client.query('COMMIT');
-        console.log(`Migration ${file} executed successfully.`);
+        log(`Migration ${file} executed successfully.`);
       } catch (err) {
         await client.query('ROLLBACK');
         console.error(`Error in migration ${file}:`, err);
         throw err;
       }
     }
-    console.log('All migrations completed.');
+    log('All migrations completed.');
   } catch (err) {
     console.error('Migration failed:', err);
     throw err;

@@ -19,6 +19,7 @@ export const updatePR = createAsyncThunk('prs/updatePR', async ({ sport, event, 
 
 const initialState = {
   data: {}, // keyed by sport -> distance/movement e.g. { Running: { '5K': { value: '00:20:00', date: '...', previousValue: '...' } } }
+  loaded: false, // true after the first successful fetch
   loading: false,
   error: null
 };
@@ -36,9 +37,11 @@ const prsSlice = createSlice({
     builder
       .addCase(fetchPRs.pending, (state) => {
         state.loading = true;
+        state.error = null;
       })
       .addCase(fetchPRs.fulfilled, (state, action) => {
         state.loading = false;
+        state.loaded = true;
         state.data = action.payload;
       })
       .addCase(fetchPRs.rejected, (state, action) => {

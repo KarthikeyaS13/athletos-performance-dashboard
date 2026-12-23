@@ -1,15 +1,11 @@
 import pkg from 'pg';
-import dotenv from 'dotenv';
-
-dotenv.config();
+import config from './config.js';
 
 const { Pool } = pkg;
 
-const isProduction = process.env.NODE_ENV === 'production';
-
 const pool = new Pool({
-  connectionString: process.env.DATABASE_URL,
-  ssl: isProduction ? { rejectUnauthorized: false } : false
+  connectionString: config.databaseUrl,
+  ssl: config.databaseSsl
 });
 
 pool.on('error', (err) => {
@@ -17,5 +13,20 @@ pool.on('error', (err) => {
 });
 
 export const query = (text, params) => pool.query(text, params);
+
+export const withTransaction = async (work) => {
+  const client = await pool.connect();
+  try {
+    await client.query('BEGIN');
+    const result = await work(client);
+    await client.query('COMMIT');
+    return result;
+  } catch (err) {
+    await client.query('ROLLBACK');
+    throw err;
+  } finally {
+    client.release();
+  }
+};
 
 export default pool;

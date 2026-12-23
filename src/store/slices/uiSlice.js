@@ -2,8 +2,9 @@ import { createSlice } from '@reduxjs/toolkit';
 
 const initialState = {
   sidebarOpen: true,
-  theme: localStorage.getItem('athletos_theme') || 'dark',
+  theme: document.documentElement.classList.contains('dark') ? 'dark' : 'light', // set in index.html,
   activeToasts: [],
+  demoBlocked: false, // a change was refused because this is the demo
 };
 
 const uiSlice = createSlice({
@@ -16,9 +17,11 @@ const uiSlice = createSlice({
     setSidebarOpen: (state, action) => {
       state.sidebarOpen = action.payload;
     },
+    demoBlocked: (state) => {
+      state.demoBlocked = true;
+    },
     setTheme: (state, action) => {
       state.theme = action.payload;
-      localStorage.setItem('athletos_theme', action.payload);
     },
     addToast: (state, action) => {
       // action.payload: { id, type, message }
@@ -33,5 +36,5 @@ const uiSlice = createSlice({
   }
 });
 
-export const { toggleSidebar, setSidebarOpen, setTheme, addToast, removeToast } = uiSlice.actions;
+export const { toggleSidebar, setSidebarOpen, setTheme, demoBlocked, addToast, removeToast } = uiSlice.actions;
 export default uiSlice.reducer;

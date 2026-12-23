@@ -1,48 +1,41 @@
 import axios from 'axios';
 
-const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:3000/api';
+// The app and API share one address (see vercel.ts and vite.config.js), so the browser
+// sends the session cookie by itself and scripts never handle it.
+const client = axios.create({ baseURL: '/api' });
 
-const axiosInstance = axios.create({
-  baseURL: API_URL,
-  headers: {
-    'Content-Type': 'application/json'
-  }
-});
+let handleUnauthorized = () => {};
+export const setUnauthorizedHandler = (handler) => {
+  handleUnauthorized = handler;
+};
 
-// Request interceptor to attach JWT token
-axiosInstance.interceptors.request.use(
-  (config) => {
-    const token = localStorage.getItem('athletos_token');
-    if (token) {
-      config.headers['Authorization'] = `Bearer ${token}`;
-    }
-    return config;
-  },
-  (error) => Promise.reject(error)
-);
+let handleDemoRefusal = () => {};
+export const setDemoHandler = (handler) => {
+  handleDemoRefusal = handler;
+};
 
-// Response interceptor to handle errors and extract data
-axiosInstance.interceptors.response.use(
-  (response) => {
-    return response.data;
-  },
+client.interceptors.response.use(
+  (response) => response.data,
   (error) => {
-    const res = error.response;
-    if (res) {
-      const errMsg = typeof res.data === 'string' ? res.data : (res.data?.error || res.data?.message || '');
-      if (res.status === 401 || (res.status === 403 && errMsg.toLowerCase().includes('deactivated'))) {
-        localStorage.removeItem('athletos_token');
-        window.location.href = '/';
-      }
-      return Promise.reject(new Error(errMsg || 'API Error'));
+    const { response } = error;
+    // No answer, or only an answer from the host in front of a sleeping server
+    if (!response || response.status >= 502) {
+      const failure = new Error('Could not reach the server. Check your connection and try again.');
+      return Promise.reject(Object.assign(failure, { unreachable: true }));
     }
-    return Promise.reject(new Error(error.message || 'Network Error'));
+
+    const message =
+      typeof response.data === 'string' ? response.data : response.data?.error || response.data?.message || '';
+    const deactivated = response.status === 403 && message.toLowerCase().includes('deactivated');
+    if (response.status === 401 || deactivated) handleUnauthorized();
+    if (response.data?.demo) handleDemoRefusal();
+    return Promise.reject(new Error(message || 'Something went wrong. Please try again.'));
   }
 );
 
 export const api = {
-  get: (path) => axiosInstance.get(path),
-  post: (path, body) => axiosInstance.post(path, body),
-  put: (path, body) => axiosInstance.put(path, body),
-  delete: (path) => axiosInstance.delete(path)
+  get: (path) => client.get(path),
+  post: (path, body) => client.post(path, body),
+  put: (path, body) => client.put(path, body),
+  delete: (path) => client.delete(path),
 };

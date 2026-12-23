@@ -1,24 +1,23 @@
+const token = (name) => `rgb(var(--${name}) / <alpha-value>)`;
+const tokens = (names, suffix = '') => Object.fromEntries(names.map((name) => [name, token(name + suffix)]));
+
+const FILLS = ['accent', 'success', 'warning', 'danger', 'swim'];
+const fills = { ...tokens(FILLS, '-fill'), strava: token('strava-fill') };
+
 /** @type {import('tailwindcss').Config} */
 export default {
-  content: [
-    "./index.html",
-    "./src/**/*.{js,ts,jsx,tsx}",
-  ],
+  content: ['./index.html', './src/**/*.{js,ts,jsx,tsx}'],
   darkMode: 'class',
   theme: {
     extend: {
-      colors: {
-        background: { DEFAULT: '#f8fafc', dark: '#0f172a' },
-        surface: { DEFAULT: '#ffffff', dark: '#1e293b' },
-        accent: "#3b82f6",
-        success: "#22c55e",
-        warning: "#f59e0b",
-        danger: "#ef4444",
-      },
+      // Both themes are defined in src/theme.css
+      colors: tokens(['background', 'surface', 'raised', 'track', 'line', 'ink', 'muted', ...FILLS]),
+      backgroundColor: fills,
+      gradientColorStops: fills,
       fontFamily: {
-        sans: ['Inter', 'Roboto', 'Outfit', 'sans-serif'],
-      }
+        sans: ['Inter Variable', 'Inter', 'Roboto', 'Outfit', 'sans-serif'],
+      },
     },
   },
   plugins: [],
-}
+};

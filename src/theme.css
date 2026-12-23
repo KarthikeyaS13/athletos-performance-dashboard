@@ -1,0 +1,44 @@
+/* Every colour in the app comes from here. Values are "red green blue" so Tailwind can add opacity.
+   A plain name is for text, icons and chart marks; a -fill name sits behind white text. */
+:root {
+  color-scheme: light;
+
+  --background: 248 250 252;
+  --surface: 255 255 255;
+  --raised: 241 245 249;
+  --track: 226 232 240;
+  --line: 226 232 240;
+  --ink: 15 23 42;
+  --muted: 71 85 105;
+
+  --accent: 29 78 216;
+  --success: 22 101 52;
+  --warning: 146 64 14;
+  --danger: 185 28 28;
+  --swim: 126 34 206;
+
+  --accent-fill: 37 99 235;
+  --success-fill: 21 128 61;
+  --warning-fill: 180 83 9;
+  --danger-fill: 220 38 38;
+  --swim-fill: 147 51 234;
+  --strava-fill: 199 59 0;
+}
+
+.dark {
+  color-scheme: dark;
+
+  --background: 15 23 42;
+  --surface: 30 41 59;
+  --raised: 39 52 73;
+  --track: 51 65 85;
+  --line: 51 65 85;
+  --ink: 241 245 249;
+  --muted: 163 177 198;
+
+  --accent: 125 176 252;
+  --success: 74 222 128;
+  --warning: 251 191 36;
+  --danger: 252 165 165;
+  --swim: 216 180 254;
+}

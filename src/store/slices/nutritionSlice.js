@@ -36,6 +36,7 @@ export const updateHydration = createAsyncThunk('nutrition/updateHydration', asy
 
 const initialState = {
   data: {}, // keyed by date string (YYYY-MM-DD), value is array of meals + hydration
+  loaded: false, // true after the first successful fetch
   loading: false,
   error: null
 };
@@ -53,9 +54,11 @@ const nutritionSlice = createSlice({
     builder
       .addCase(fetchNutritionData.pending, (state) => {
         state.loading = true;
+        state.error = null;
       })
       .addCase(fetchNutritionData.fulfilled, (state, action) => {
         state.loading = false;
+        state.loaded = true;
         state.data = action.payload;
       })
       .addCase(fetchNutritionData.rejected, (state, action) => {
