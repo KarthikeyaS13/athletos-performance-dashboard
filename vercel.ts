@@ -1,11 +1,8 @@
 import type { VercelConfig } from '@vercel/config/v1';
 
 // The browser only ever talks to this site. Vercel passes /api calls on to the backend,
-// which keeps the session cookie first-party. VITE_API_URL is the older name for this setting.
-const backendApi = (process.env.BACKEND_API_URL ?? process.env.VITE_API_URL)?.replace(/\/+$/, '');
-if (!backendApi) {
-  throw new Error('Set BACKEND_API_URL to the backend address, for example https://my-backend.onrender.com/api');
-}
+// which keeps the session cookie first-party.
+const backendApi = 'https://athletos-performance-dashboard.onrender.com/api';
 
 export const config: VercelConfig = {
   headers: [
